@@ -22,6 +22,7 @@ import {
 import { cn } from "@/lib/utils"
 import * as XLSX from "xlsx"
 import { isDateToken } from "@/lib/date-vars"
+import { aliasRowToVariables, findColumn } from "@/lib/match-columns"
 import { PRESET_TEMPLATES } from "@/lib/preset-templates"
 import { renderLabelToPng } from "@/lib/label-image"
 import { analytics } from "@/lib/analytics"
@@ -160,10 +161,16 @@ export default function UploadPage() {
     setWeekdayVarName(matchCase(cols[0], "del_dia"))
   }
 
-  const withWeekdayVar = (row: Record<string, string>) =>
-    weekdayVarName && weekdaySource
-      ? { ...row, [weekdayVarName]: row[weekdaySource] ?? "" }
-      : row
+  const withWeekdayVar = (row: Record<string, string>) => {
+    const withDay =
+      weekdayVarName && weekdaySource
+        ? { ...row, [weekdayVarName]: row[weekdaySource] ?? "" }
+        : row
+    // Tolerate Excel headers that differ from the template variable only by
+    // case, accents or spaces.
+    const vars = templates.find((t) => t.id === selectedTemplate)?.variables ?? []
+    return aliasRowToVariables(withDay, vars)
+  }
 
   const parseFile = useCallback((file: File) => {
     setError(null)
@@ -320,7 +327,7 @@ export default function UploadPage() {
   const selectedTemplateData = templates.find((t) => t.id === selectedTemplate)
   const unmatchedVars = data && selectedTemplateData
     ? (selectedTemplateData.variables ?? []).filter(
-        (v) => !data.columns.includes(v) && v !== weekdayVarName && !isDateToken(v)
+        (v) => findColumn(v, data.columns) === undefined && v !== weekdayVarName && !isDateToken(v)
       )
     : []
 
